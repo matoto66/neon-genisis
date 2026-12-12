@@ -22,6 +22,8 @@ import { createWeapons, buildRookStall } from "./weapons.js";
 import { createEncounters } from "./encounters.js";
 import { createHeat } from "./heat.js";
 import { createGigs } from "./gigs.js";
+import { createPatrol } from "./patrol.js";
+import { createApartment } from "./apartment.js";
 import { TRAVEL, isUnlocked, discover, drawMap } from "./map.js";
 import { createArcade } from "./arcade.js";
 import { drawControllerDiagram } from "./controlsart.js";
@@ -103,7 +105,7 @@ const city = buildCity(scene, renderer);
 const docks = buildDocks(city.root, city);
 // Neon bloom halos, lamp beams, flying cars and searchlights (fx.js).
 const cityFX = createCityFX(city.root, city, renderer);
-loadProps3D(city.root, city, "neo-kasumi-114", models => { if (models.hover_car) cityFX.setCarModel(models.hover_car); });
+loadProps3D(city.root, city, "neo-kasumi-115", models => { if (models.hover_car) cityFX.setCarModel(models.hover_car); });
 const comfortSys = createComfort({ renderer, camera });
 const radios = buildRadios(city.root, city);
 let lastTurnRate = 0;
@@ -2527,6 +2529,8 @@ buildRookStall(cityWorld, city);
 game.hooks.fightPos = id => encounters.fightPos(id);
 const heat = createHeat({ game, combat, npcSys: game.npcSys, encounters, audio, haptic, player });
 const gigs = createGigs({ game, combat, encounters, player, audio });
+const patrol = createPatrol({ root: cityWorld, city, getRedline: () => heat.level, player });
+const apartment = createApartment({ root: cityWorld, city, game, weapons, combat, heat, audio, player });
 // REDLINE takes priority on the HUD banner; otherwise the active gig shows there
 game.hooks.heatBanner = () => heat.banner() || gigs.banner();
 combat.hooks.onKill = e => weapons.onKill(e);
@@ -2583,7 +2587,7 @@ if (DEBUG) {
     setTone(on, exposure = 1.15) { renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = exposure; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }, audio,
     previewVRTerminal() { startScreen.classList.add("hidden"); vrSessionIntroActive = false; vrStartReady = false; player.position.set(0, 0, 7); player.rotation.set(0, 0, 0); menuView = { x: 0, y: 0, z: 7, pitch: -0.02 }; showVRIntro(); vrSessionIntroActive = false; },
     vrTab(i) { creatorTab = i; refreshVRCreator(); },
-    intro, replayIntro, worlds, get combat() { return combat; }, docks, cityFX, get gear() { return gear; }, get scooter() { return scooter; }, get weapons() { return weapons; }, get encounters() { return encounters; }, get heat() { return heat; }, get arcade() { return arcade; }, comfortSys, drawVRMenu: () => drawVRMenu(), switchWorld, newWorld, vrWorlds() { vrWorldsOpen = true; drawVRCreator(); },
+    intro, replayIntro, worlds, get combat() { return combat; }, docks, cityFX, get gear() { return gear; }, get scooter() { return scooter; }, get weapons() { return weapons; }, get encounters() { return encounters; }, get heat() { return heat; }, get apartment() { return apartment; }, get patrol() { return patrol; }, get arcade() { return arcade; }, comfortSys, drawVRMenu: () => drawVRMenu(), switchWorld, newWorld, vrWorlds() { vrWorldsOpen = true; drawVRCreator(); },
     wristMenu(page) { vrMenuPage = page; drawVRMenu(); return vrMenuCanvas.toDataURL(); },
     vrClick(u, v) { vrcPanel.userData.hover({ uv: { x: u, y: v } }); vrcPanel.userData.action({ uv: { x: u, y: v } }); return { tab: creator.TABS[creatorTab].id, look: { ...creator.look }, inCity: isInCity }; },
     teleport(x, y, z, yaw = 0, pitchValue = 0) {
@@ -2677,6 +2681,9 @@ renderer.setAnimationLoop((time, xrFrame) => {
     encounters.update(delta);
     heat.update(delta);
     gigs.update(delta);
+    patrol.update(worldTime * 0.001, worldDelta);
+    cityFX.setRedline(heat.level); city.setBillboardAlert(heat.level >= 2);
+    apartment.update(time, delta);
     combat.update(time, delta, combatHands, renderer.xr.isPresenting ? {} : { desktop: { guard: !!keys.KeyC } });
     docks.update(worldTime);
     cityFX.update(worldTime, worldDelta);

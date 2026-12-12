@@ -1014,7 +1014,19 @@ export function buildCity(scene, renderer) {
     ad.position.set(x, 22, z); ad.rotation.y = ry;
     root.add(ad);
   }
-  animated.push(t => { adTex.offset.y = (t * 0.00004) % 1; adMat.opacity = 0.8 + (Math.sin(t * 0.03) > 0.97 ? -0.5 : 0.1); });
+  // REDLINE 2+: the street billboards cut to a red alert band (swapped by setBillboardAlert)
+  const adAlertTex = canvasTexture(256, 1024, (ctx, w, h) => {
+    ctx.fillStyle = "#2a0006"; ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = "center"; ctx.shadowBlur = 18; ctx.shadowColor = "#ff2a3a";
+    const items = [["REDLINE", "#ff2a3a"], ["警報", "#ffffff"], ["FLAGGED", "#ff6a5a"], ["▲", "#ff2a3a"], ["DO NOT", "#ffffff"], ["ASSIST", "#ff6a5a"]];
+    items.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.font = `900 ${t.length > 4 ? 44 : 100}px ${JP_FONT}`; ctx.fillText(t, w / 2, 120 + i * 165); });
+  }, { repeat: true, renderer });
+  let billboardAlert = false;
+  animated.push(t => {
+    adTex.offset.y = (t * 0.00004) % 1; adAlertTex.offset.y = (t * 0.00012) % 1;
+    adMat.map = billboardAlert ? adAlertTex : adTex;
+    adMat.opacity = billboardAlert ? (Math.sin(t * 0.012) > 0 ? 0.95 : 0.6) : 0.8 + (Math.sin(t * 0.03) > 0.97 ? -0.5 : 0.1);
+  });
 
   // Night-market stalls along the Mile sidewalks
   const stallColors = [0xff4f6d, 0x38f0e6, 0xffcf4a, 0xb24cff];
@@ -1409,7 +1421,8 @@ export function buildCity(scene, renderer) {
     if (playerPos) updateRain(dt, playerPos.x, playerPos.y, playerPos.z);
   }
 
-  return { root, colliders, floors, anchors, sidewalkPaths, propSpots, laneRects, punkCrews, collides, groundAt, surfaceAt, districtAt, applyAtmosphere, update, dayNight, glowPoints, lampCones,
+  const setBillboardAlert = on => { billboardAlert = !!on; };
+  return { setBillboardAlert, root, colliders, floors, anchors, sidewalkPaths, propSpots, laneRects, punkCrews, collides, groundAt, surfaceAt, districtAt, applyAtmosphere, update, dayNight, glowPoints, lampCones,
     setTimeOfDay(phase) { phaseOffset = (phase - (performance.now() / 1000 / CYCLE_SECONDS) % 1 + 2) % 1; updateDayNight(performance.now() / 1000); } };
 }
 

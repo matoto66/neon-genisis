@@ -1111,7 +1111,8 @@ export function createGame(ctx) {
 
   return {
     update, onTrigger, desktopInteract, desktopClick, handleKey, cursorPoint, beginSession, onExit,
-    isPanelOpen: () => panel.visible, closePanel, hooks, emit, openStore, setHudSuppressed: v => { hudSuppressed = !!v; }, openBoard, addInteractable, teleport: (pos, title) => teleport(pos, title), textPlate: (t, c) => textPlate(t, c),
+    isPanelOpen: () => panel.visible, closePanel, hooks, emit, openStore,
+    fadeThrough: cb => { if (fadeAnim) return; fadeTo(1, 0.6, () => { cb?.(); setTimeout(() => fadeTo(0, 0.9), 500); }); }, setHudSuppressed: v => { hudSuppressed = !!v; }, openBoard, addInteractable, teleport: (pos, title) => teleport(pos, title), textPlate: (t, c) => textPlate(t, c),
     refreshBoard: () => { if (panelState?.mode === "board") drawPanel(); }, objectiveSummary, toast, clearToasts, npcSys, openShop, give: (n, why) => give(n, why), awardXP: n => awardXP(n),
     debug: { startMission, completeStep, emit, openDialogue, state, interactables, choose, objectivePosition }
   };

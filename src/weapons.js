@@ -642,6 +642,13 @@ export function createWeapons({ root, scene, camera, player, renderer, city, gam
 
   return {
     update, give, addAmmo, store, refreshHolsters,
+    // apartment weapon wall: put an owned weapon into its holster slot
+    equip(id) {
+      const d = WEAPONS[id]; if (!d || !W.owned.includes(id) || !d.slot) return "";
+      if (W.loadout[d.slot] === id) return `${d.name} is already on you.`;
+      W.loadout[d.slot] = id; for (const [s, h] of held) if (h.slot === d.slot) holster(s, true);
+      refreshHolsters(); saveGame(); return `${d.name} equipped.`;
+    },
     heldDef: side => held.get(side)?.def || null,
     isHolding: side => held.has(side) || (side === "right" && held.has("pc")),
     get pcHolding() { return held.has("pc"); },

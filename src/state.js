@@ -38,6 +38,7 @@ export function resetState() {
   // weapons.js holds a reference to state.weapons, so reset it in place
   if (state.weapons) Object.assign(state.weapons, { owned: [], ammo: { light: 0, shell: 0, cell: 0 }, mags: {}, loadout: { sidearm: null, long: null, blade: null }, grenades: 0, upgrades: {} });
   state.gigs = null;
+  state.stash = {};
 }
 
 export function loadGame() {
@@ -86,6 +87,9 @@ export function loadGame() {
       w.upgrades = {};
       if (sw.upgrades && typeof sw.upgrades === "object") for (const [k, v] of Object.entries(sw.upgrades)) w.upgrades[k] = Math.max(0, Math.min(3, v | 0));
     }
+    // apartment stash crate
+    state.stash = {};
+    if (saved.stash && typeof saved.stash === "object") for (const [k, def] of Object.entries(ITEMS)) if (saved.stash[k] > 0) state.stash[k] = Math.min(99, saved.stash[k] | 0);
     // gigs: earnings and how many done (the board itself re-rolls on load)
     const sg = saved.gigs;
     state.gigs = sg && typeof sg === "object" ? { done: Math.max(0, sg.done | 0), earned: Math.max(0, sg.earned | 0) } : null;

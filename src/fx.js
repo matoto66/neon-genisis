@@ -10,6 +10,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { VEHICLE_PARTS, VEHICLE_TINTS, buildVehicleGeometry, vehicleMaterial } from "./vehicles.js";
 
 export function createCityFX(root, city, renderer) {
   const night = () => 1 - city.dayNight.day / 0.62 * 0.8;
@@ -100,6 +101,61 @@ export function createCityFX(root, city, renderer) {
   carLights.frustumCulled = false; carLights.visible = false;   // car lights removed
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(1, 1, 1);
   const A = new THREE.Vector3(), Bv = new THREE.Vector3();
+
+  // ── heavy traffic: hover vans, box trucks and container haulers ─────────
+  // A low avenue lane (~15 m, under the sedans) plus a few heavies on the Ring
+  // Road and upper avenue lanes. The low lane climbs to 22 m at both ends so it
+  // enters the north skyway (opening 18–62 m) and the Spire hangar (20–60 m),
+  // where vehicles vanish behind the dark void walls before looping.
+  // Polyline lanes; each lane runs at one speed so nothing overtakes or overlaps.
+  const poly = pts => { const P = pts.map(p => new THREE.Vector3(...p)), seg = []; let len = 0;
+    for (let i = 0; i < P.length - 1; i++) { const l = P[i].distanceTo(P[i + 1]); seg.push(l); len += l; } return { P, seg, len }; };
+  const LOW_N = { pts: [[-5, 22, 98], [-5, 22, 63], [-5, 15, 44], [-5, 15, -118], [-5, 23, -140], [-5, 23, -163]], speed: 11 };
+  const LOW_S = { pts: [[5, 23, -163], [5, 23, -140], [5, 15, -118], [5, 15, 44], [5, 22, 63], [5, 22, 98]], speed: 11 };
+  const HEAVY_LANES = [
+    { lane: LOW_N, fleet: ["hauler", "van", "truck", "van", "hauler", "truck"] },
+    { lane: LOW_S, fleet: ["truck", "van", "hauler", "van", "truck", "hauler"] },
+    { lane: { pts: [LANES[4].a, LANES[4].b], speed: LANES[4].speed }, fleet: ["truck", "van"] },
+    { lane: { pts: [LANES[5].a, LANES[5].b], speed: LANES[5].speed }, fleet: ["van", "truck"] },
+    { lane: { pts: [LANES[0].a, LANES[0].b], speed: LANES[0].speed }, fleet: ["van"] },
+    { lane: { pts: [LANES[1].a, LANES[1].b], speed: LANES[1].speed }, fleet: ["van"] }
+  ];
+  const heavyMeshes = {}, heavies = [], vMat = vehicleMaterial();
+  { const counts = {}; for (const h of HEAVY_LANES) for (const ty of h.fleet) counts[ty] = (counts[ty] || 0) + 1;
+    for (const [ty, n] of Object.entries(counts)) {
+      const mesh = new THREE.InstancedMesh(buildVehicleGeometry(VEHICLE_PARTS[ty]), vMat, n);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.name = "TRAFFIC_" + ty.toUpperCase();
+      root.add(mesh); heavyMeshes[ty] = { mesh, used: 0 };
+    }
+    const tc = new THREE.Color();
+    for (const h of HEAVY_LANES) {
+      const L = { ...poly(h.lane.pts), speed: h.lane.speed };
+      h.fleet.forEach((ty, k) => {
+        const hm = heavyMeshes[ty], idx = hm.used++;
+        const tints = VEHICLE_TINTS[ty]; tc.setHex(tints[(idx * 3 + k) % tints.length]); hm.mesh.setColorAt(idx, tc);
+        // evenly spaced along the lane (plus a little jitter) so a lane never bunches up
+        heavies.push({ L, t: (k + Math.random() * 0.3) / h.fleet.length, ty, idx, wob: Math.random() * 10 });
+      });
+    }
+    for (const hm of Object.values(heavyMeshes)) hm.mesh.instanceColor.needsUpdate = true;
+  }
+  const hp = new THREE.Vector3(), hdir = new THREE.Vector3(), hm4 = new THREE.Matrix4(), hq = new THREE.Quaternion(), ORIGIN = new THREE.Vector3();
+  function lanePoint(L, t, out, dirOut) {
+    let d = t * L.len, i = 0;
+    while (i < L.seg.length - 1 && d > L.seg[i]) { d -= L.seg[i]; i++; }
+    const k = Math.min(1, d / L.seg[i]);
+    out.lerpVectors(L.P[i], L.P[i + 1], k); dirOut.subVectors(L.P[i + 1], L.P[i]).normalize();
+  }
+  function updateHeavies(t, dt) {
+    for (const h of heavies) {
+      h.t = (h.t + dt * h.L.speed / h.L.len) % 1;
+      lanePoint(h.L, h.t, hp, hdir);
+      hp.y += Math.sin(t * 0.6 + h.wob) * 0.3;
+      hq.setFromRotationMatrix(hm4.lookAt(hdir, ORIGIN, up));
+      hm4.compose(hp, hq, sc); heavyMeshes[h.ty].mesh.setMatrixAt(h.idx, hm4);
+    }
+    for (const hm of Object.values(heavyMeshes)) hm.mesh.instanceMatrix.needsUpdate = true;
+  }
 
   // ── searchlights from the Spire ────────────────────────────────────────
   const beamGeo = new THREE.CylinderGeometry(0.6, 9, 260, 20, 1, true);
@@ -322,6 +378,15 @@ export function createCityFX(root, city, renderer) {
     { brand: "KIRA RAMEN", sub: "24H · FLY-THRU", c1: "#ffb02e", c2: "#ff3d3d", icon: "bowl" },
     { brand: "SYNTH//SOUL", sub: "UPGRADE YOUR HEART", c1: "#b24cff", c2: "#ff4fa3", icon: "heart" }
   ];
+  // Tenkai Dynamics propaganda, cycled in between the regular ads
+  const TENKAI_ART = [
+    { brand: "TENKAI PROTECTS", sub: "ORDER IS FREEDOM", c1: "#e8f4ff", c2: "#b3202c", icon: "tenkai" },
+    { brand: "REPORT ANOMALIES", sub: "TENKAI IS LISTENING", c1: "#ffffff", c2: "#3a4a6a", icon: "tenkai" }
+  ];
+  const ALERT_ART = [
+    { brand: "REDLINE ALERT", sub: "CITIZEN FLAGGED", c1: "#ff2a3a", c2: "#5a0008", icon: "alert" },
+    { brand: "REDLINE ALERT", sub: "TENKAI RESPONSE ACTIVE", c1: "#ff6a5a", c2: "#3a0006", icon: "alert" }
+  ];
   const adTex = (ad) => {
     const cv = document.createElement("canvas"); cv.width = 256; cv.height = 512; const x = cv.getContext("2d");
     const gr = x.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, ad.c2); gr.addColorStop(1, "rgba(0,0,0,0)");
@@ -331,10 +396,22 @@ export function createCityFX(root, city, renderer) {
     if (ad.icon === "eye") { x.beginPath(); x.ellipse(0, 0, 90, 46, 0, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.arc(0, 0, 26, 0, Math.PI * 2); x.fill(); }
     if (ad.icon === "wing") { for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(-90, 30 - k * 10); x.quadraticCurveTo(0, -80 + k * 22, 90, 30 - k * 10); x.stroke(); } }
     if (ad.icon === "bowl") { x.beginPath(); x.arc(0, 0, 80, 0, Math.PI); x.closePath(); x.stroke(); for (let k = -1; k <= 1; k++) { x.beginPath(); x.moveTo(k * 26, -12); x.bezierCurveTo(k * 26 + 18, -40, k * 26 - 18, -60, k * 26, -92); x.stroke(); } }
+    if (ad.icon === "tenkai") {   // Tenkai emblem: ring, inner triangle, 天
+      x.beginPath(); x.arc(0, 0, 92, 0, Math.PI * 2); x.stroke();
+      x.beginPath(); x.moveTo(0, -70); x.lineTo(61, 35); x.lineTo(-61, 35); x.closePath(); x.stroke();
+      x.font = "900 64px " + `"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("天", 0, 8);
+    }
+    if (ad.icon === "alert") {    // warning triangle with !
+      x.lineWidth = 12; x.beginPath(); x.moveTo(0, -88); x.lineTo(92, 70); x.lineTo(-92, 70); x.closePath(); x.stroke();
+      x.font = "900 110px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("!", 0, 18);
+    }
     if (ad.icon === "heart") { x.beginPath(); x.moveTo(0, 60); x.bezierCurveTo(-110, -10, -60, -100, 0, -40); x.bezierCurveTo(60, -100, 110, -10, 0, 60); x.stroke(); x.beginPath(); x.moveTo(-70, 0); x.lineTo(-25, 0); x.lineTo(-10, -30); x.lineTo(8, 30); x.lineTo(22, 0); x.lineTo(70, 0); x.stroke(); }
     x.restore();
-    x.fillStyle = "#ffffff"; x.textAlign = "center"; x.font = "bold 34px sans-serif"; x.fillText(ad.brand, 128, 350);
-    x.fillStyle = ad.c1; x.font = "bold 20px sans-serif"; x.fillText(ad.sub, 128, 390);
+    // shrink long lines until they fit inside the frame
+    const fit = (text, size, y) => { do { x.font = `bold ${size}px sans-serif`; } while (x.measureText(text).width > 222 && --size > 12); x.fillText(text, 128, y); };
+    x.textAlign = "center";
+    x.fillStyle = "#ffffff"; fit(ad.brand, 34, 350);
+    x.fillStyle = ad.c1; fit(ad.sub, 20, 390);
     for (let k = 0; k < 6; k++) { x.fillStyle = ad.c1; x.globalAlpha = 0.5; x.fillRect(40 + k * 32, 430, 20, 6); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
   };
@@ -359,6 +436,19 @@ export function createCityFX(root, city, renderer) {
       vertexShader: holoVS, fragmentShader: holoFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(x, y, z); m.lookAt(Math.abs(x) > 40 ? 0 : x, y - 25, Math.abs(x) > 40 ? z : (z > 0 ? 0 : -46)); m.name = "SKY_AD"; root.add(m); ads.push(m);
+    m.userData.own = mat.uniforms.map.value;
+  }
+  // ad rotation: each sky ad alternates its own ad with Tenkai propaganda (staggered),
+  // and every screen cuts to a REDLINE ALERT while you're at REDLINE 2 or higher
+  const tenkaiTex = TENKAI_ART.map(adTex), alertTex = ALERT_ART.map(adTex);
+  let redlineLevel = 0;
+  function updateAds(t) {
+    ads.forEach((m, i) => {
+      let tex;
+      if (redlineLevel >= 2) tex = alertTex[Math.floor(t * 1.5 + i) % 2];
+      else { const slot = Math.floor((t + i * 9) / 18); tex = slot % 3 === 2 ? tenkaiTex[(slot + i) % 2] : m.userData.own; }
+      if (m.material.uniforms.map.value !== tex) m.material.uniforms.map.value = tex;
+    });
   }
 
   // ── sky: advertising blimp with a scrolling screen ────────────────────
@@ -425,6 +515,8 @@ export function createCityFX(root, city, renderer) {
     }
     cars.instanceMatrix.needsUpdate = true;
     for (const p of carParts3d) p.inst.instanceMatrix.needsUpdate = true;
+    updateHeavies(t, dt);
+    updateAds(t);
     // upgrade bits
     nightUniform.value = nightK; timeUniform.value = t;
     steamMat.uniforms.uScale.value = bloomMat.uniforms.uScale.value;
@@ -453,5 +545,5 @@ export function createCityFX(root, city, renderer) {
     });
     cars.visible = false;
   }
-  return { update, bloom, cones, cars, blimp, ads, setCarModel };
+  return { update, bloom, cones, cars, blimp, ads, setCarModel, setRedline(l) { redlineLevel = l | 0; } };
 }
