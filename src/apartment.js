@@ -1,4 +1,4 @@
-// NEON GENESIS — the apartment (Unit 7F). Mika hands you the keys when Chapter 1 ends.
+// NEON GENESIS — the apartment (Unit 7F). Yours from the start of Chapter 1.
 //
 // A lift door on the Sump's west sidewalk takes you up to a one-room unit (built away
 // from the street at APT so it never fights the city's colliders, and hidden when you're
@@ -201,7 +201,6 @@ export function createApartment({ root, city, game, weapons, combat, heat, audio
   const liftHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 1.8), new THREE.MeshBasicMaterial({ visible: false })); liftHit.position.set(0.7, 1.1, 0); door.add(liftHit);
   game.addInteractable({ id: "apt_lift_up", kind: "lift", object: door, hit: liftHit, range: 3, label: "Lift · Unit 7F", verb: "RIDE", alwaysVisible: true, enabled: () => true,
     use: () => {
-      if (!state.flags?.apt_keys) { game.toast("RESIDENT ACCESS ONLY · Unit 7F is locked.", "warn"); return; }
       if ((heat?.level || 0) > 0) { game.toast("Tenkai's on you. Lose the REDLINE before you go home.", "warn"); return; }
       game.teleport(W(RX - 1.4, 0), "HOME · UNIT 7F");
     } });
@@ -265,16 +264,17 @@ export function createApartment({ root, city, game, weapons, combat, heat, audio
   }
 
   // ── per-frame ─────────────────────────────────────────────────────────────
-  let inside = false, tick = 0;
+  let inside = false, tick = 0, hintDelay = 20;
   function refresh() {
     for (const s of slots) { s.fit.visible = owns(s.id); s.tag.material = isEquipped(s.id) ? tagOn : tagOff; }
     drawTV();
   }
   function update(t, dt) {
-    // Mika hands over the keys once Chapter 1 is done (also covers saves that finished it earlier)
-    if (state.flags?.chapter1_done && !state.flags.apt_keys) {
+    // one-time pointer so you know where home is (new games and older saves alike)
+    // (held ~20 s so it doesn't crowd out the opening mission messages)
+    if (state.flags && !state.flags.apt_keys && (hintDelay -= dt) <= 0) {
       state.flags.apt_keys = true; saveGame();
-      game.toast("MIKA: \"Got you a place. Unit 7F, above the Sump. Lift's on the west sidewalk.\"", "mission");
+      game.toast("HOME · Unit 7F, above the Sump. The lift's on the west sidewalk.", "objective");
     }
     const was = inside;
     inside = Math.abs(player.position.x - APT.x) < 12 && Math.abs(player.position.z - APT.z) < 12;
