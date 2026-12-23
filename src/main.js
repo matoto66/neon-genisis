@@ -105,7 +105,7 @@ const city = buildCity(scene, renderer);
 const docks = buildDocks(city.root, city);
 // Neon bloom halos, lamp beams, flying cars and searchlights (fx.js).
 const cityFX = createCityFX(city.root, city, renderer);
-loadProps3D(city.root, city, "neo-kasumi-116", models => { if (models.hover_car) cityFX.setCarModel(models.hover_car); });
+loadProps3D(city.root, city, "neo-kasumi-117", models => { if (models.hover_car) cityFX.setCarModel(models.hover_car); });
 const comfortSys = createComfort({ renderer, camera });
 const radios = buildRadios(city.root, city);
 let lastTurnRate = 0;
@@ -2530,7 +2530,7 @@ game.hooks.fightPos = id => encounters.fightPos(id);
 const heat = createHeat({ game, combat, npcSys: game.npcSys, encounters, audio, haptic, player });
 const gigs = createGigs({ game, combat, encounters, player, audio });
 const patrol = createPatrol({ root: cityWorld, city, getRedline: () => heat.level, player });
-const apartment = createApartment({ root: cityWorld, city, game, weapons, combat, heat, audio, player });
+const apartment = createApartment({ root: cityWorld, city, game, weapons, combat, heat, audio, player, camera });
 // REDLINE takes priority on the HUD banner; otherwise the active gig shows there
 game.hooks.heatBanner = () => heat.banner() || gigs.banner();
 combat.hooks.onKill = e => weapons.onKill(e);

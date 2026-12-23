@@ -76,7 +76,7 @@ function skylineTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-export function createApartment({ root, city, game, weapons, combat, heat, audio, player }) {
+export function createApartment({ root, city, game, weapons, combat, heat, audio, player, camera }) {
   const apt = new THREE.Group(); apt.name = "APARTMENT_7F"; apt.position.copy(APT); root.add(apt);
   const W = (lx, lz) => new THREE.Vector3(APT.x + lx, 0, APT.z + lz);
 
@@ -183,10 +183,7 @@ export function createApartment({ root, city, game, weapons, combat, heat, audio
     enabled: () => inside, use: () => game.openStore(stashStore) });
   game.addInteractable({ id: "apt_tv", kind: "apt", object: apt, hit: hitBox(1.6, 1.0, 0.3, 1.3, 1.55, RZ - 0.15), range: 3.2, verb: "RADIO",
     get label() { return `TV · radio: ${STATIONS[station]}`; }, enabled: () => inside, use: () => { station = (station + 1) % STATIONS.length; drawTV(); } });
-  const liftIn = hitBox(0.6, 2.2, 1.5, RX - 0.35, 1.1, 0);
   plate("Lift · Street", "#ffb02e", RX - 0.12, 2.55, 0, -Math.PI / 2);
-  game.addInteractable({ id: "apt_lift_down", kind: "lift", object: apt, hit: liftIn, range: 2.6, label: "Lift · Street", verb: "RIDE", alwaysVisible: true,
-    enabled: () => inside, use: () => game.teleport(new THREE.Vector3(DOOR_STREET.x + 1.3, 0, DOOR_STREET.z), "THE SUMP") });
 
   // street door: frame + label on the Sump west facade
   const door = new THREE.Group(); door.position.copy(DOOR_STREET); root.add(door);
@@ -198,12 +195,29 @@ export function createApartment({ root, city, game, weapons, combat, heat, audio
     ND(0.06, 2.4, 0.06, 0.06, 1.2, -0.85); ND(0.06, 2.4, 0.06, 0.06, 1.2, 0.85); ND(0.06, 0.06, 1.76, 0.06, 2.4, 0);
     door.add(new THREE.Mesh(mergeGeometries(n), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
     const label = game.textPlate("Lift · Unit 7F", "#ffb02e"); label.position.set(0.15, 2.95, 0); label.rotation.y = Math.PI / 2; label.scale.setScalar(0.6); door.add(label); }
-  const liftHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 1.8), new THREE.MeshBasicMaterial({ visible: false })); liftHit.position.set(0.7, 1.1, 0); door.add(liftHit);
-  game.addInteractable({ id: "apt_lift_up", kind: "lift", object: door, hit: liftHit, range: 3, label: "Lift · Unit 7F", verb: "RIDE", alwaysVisible: true, enabled: () => true,
-    use: () => {
-      if ((heat?.level || 0) > 0) { game.toast("Tenkai's on you. Lose the REDLINE before you go home.", "warn"); return; }
-      game.teleport(W(RX - 1.4, 0), "HOME · UNIT 7F");
-    } });
+  // walk-in doors (no button): step into the doorway → fade to black → slow fade in on the other side.
+  // Each door re-arms only after you've stepped back out of it, so you can't bounce straight back.
+  const FADE = { out: 0.6, hold: 0.5, in: 1.8 };
+  const doors = [
+    { zone: (x, z) => x < DOOR_STREET.x + 0.65 && Math.abs(z - DOOR_STREET.z) < 0.75, armed: true,
+      go: () => {
+        if ((heat?.level || 0) > 0) { game.toast("Tenkai's on you. Lose the REDLINE before you go home.", "warn"); return; }
+        game.teleport(W(RX - 1.4, 0), "HOME · UNIT 7F", FADE);
+      } },
+    { zone: (x, z) => x > APT.x + RX - 0.6 && Math.abs(z - APT.z) < 0.7 && Math.abs(x - APT.x) < 6, armed: true,
+      go: () => game.teleport(new THREE.Vector3(DOOR_STREET.x + 1.4, 0, DOOR_STREET.z), "THE SUMP", FADE) }
+  ];
+  const headPos = new THREE.Vector3();
+  function updateDoors() {
+    if (player.position.y > 2) return;                        // ground level only (not rooftops)
+    // use the head, so physically stepping through the doorway in room-scale VR counts too
+    const p = camera?.getWorldPosition ? camera.getWorldPosition(headPos) : player.position;
+    for (const d of doors) {
+      const inZone = d.zone(p.x, p.z);
+      if (inZone && d.armed) { d.armed = false; d.go(); }
+      else if (!inZone) d.armed = true;
+    }
+  }
 
   // colliders (world space): walls, bed, cabinet, counter, fridge, crate
   const col = (x0, x1, z0, z1, y1 = RH) => city.colliders.push({ minX: APT.x + x0, maxX: APT.x + x1, minZ: APT.z + z0, maxZ: APT.z + z1, minY: 0, maxY: y1 });
@@ -274,8 +288,9 @@ export function createApartment({ root, city, game, weapons, combat, heat, audio
     // (held ~20 s so it doesn't crowd out the opening mission messages)
     if (state.flags && !state.flags.apt_keys && (hintDelay -= dt) <= 0) {
       state.flags.apt_keys = true; saveGame();
-      game.toast("HOME · Unit 7F, above the Sump. The lift's on the west sidewalk.", "objective");
+      game.toast("HOME · Unit 7F, above the Sump. Walk into the lift door on the west sidewalk.", "objective");
     }
+    updateDoors();
     const was = inside;
     inside = Math.abs(player.position.x - APT.x) < 12 && Math.abs(player.position.z - APT.z) < 12;
     apt.visible = inside;                                    // costs nothing while you're out
@@ -293,5 +308,5 @@ export function createApartment({ root, city, game, weapons, combat, heat, audio
     tGeo.attributes.position.needsUpdate = true;
   }
   // radio loops stay silent outside (they live in the hidden room anyway)
-  return { update, get inside() { return inside; }, debugEnter() { state.flags.apt_keys = true; game.teleport(W(RX - 1.4, 0), "HOME · UNIT 7F"); } };
+  return { update, get inside() { return inside; }, debugEnter() { state.flags.apt_keys = true; game.teleport(W(RX - 1.4, 0), "HOME · UNIT 7F", FADE); } };
 }

@@ -855,15 +855,17 @@ export function createGame(ctx) {
     fadeMat.opacity = fadeAnim.from + (fadeAnim.to - fadeAnim.from) * k;
     if (k >= 1) { const done = fadeAnim.done; fadeAnim = null; if (fadeMat.opacity <= 0.001) fade.visible = false; done?.(); }
   }
-  function teleport(to, district) {
-    if (fadeAnim) return;
+  // opts (optional): { out, hold, in } seconds, for slower doorway-style transitions
+  function teleport(to, district, opts = {}) {
+    if (fadeAnim) return false;
     audio.play("lift");
-    fadeTo(1, 0.35, () => {
+    fadeTo(1, opts.out ?? 0.35, () => {
       player.position.copy(to);
       ctx.onTeleport?.();
       if (district) toast(district, "district");
-      setTimeout(() => fadeTo(0, 0.45), 150);
+      setTimeout(() => fadeTo(0, opts.in ?? 0.45), (opts.hold ?? 0.15) * 1000);
     });
+    return true;
   }
   function coreFlare() {
     core.flare?.();
