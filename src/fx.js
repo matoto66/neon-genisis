@@ -426,7 +426,7 @@ export function createCityFX(root, city, renderer) {
       float scan = 0.78 + 0.22 * sin(uv.y * 420.0 - uTime * 4.0);
       float flick = 0.9 + 0.1 * sin(uTime * 13.0 + uSeed * 7.0);
       float edge = smoothstep(0.0, 0.04, uv.x) * smoothstep(1.0, 0.96, uv.x) * smoothstep(0.0, 0.03, uv.y) * smoothstep(1.0, 0.97, uv.y);
-      float a = max(max(t.r, t.g), t.b) * scan * flick * edge * mix(0.35, 0.95, uNight);
+      float a = max(max(t.r, t.g), t.b) * scan * flick * edge * mix(0.3, 0.6, uNight);   // sky ads dimmed (was 0.35 → 0.95)
       gl_FragColor = vec4(t.rgb * a, 1.0);
     }`;
   const ads = [];
@@ -492,11 +492,11 @@ export function createCityFX(root, city, renderer) {
   function update(time, dt) {
     const t = time * 0.001, nightK = night();
     // bloom scales with screen size (bigger glow in the headset's wide view)
-    bloomMat.uniforms.uScale.value = renderer.getSize(v).y * 1.5;
-    bloomMat.uniforms.uIntensity.value = 0.9 * nightK + 0.1;
+    bloomMat.uniforms.uScale.value = renderer.getSize(v).y * 1.2;          // smaller halos (was 1.5)
+    bloomMat.uniforms.uIntensity.value = 0.5 * nightK + 0.08;             // softer halos (was 0.9 + 0.1)
     carLightMat.uniforms.uIntensity.value = 0.35 * nightK + 0.05;
     coneMat.opacity = nightK;
-    searchMat.opacity = nightK;
+    searchMat.opacity = nightK * 0.6;
     for (const s of search) { const p = t * 0.25 + s.userData.phase; s.rotation.set(0.55 + Math.sin(p * 1.3) * 0.25, p, 0); }
     // cars
     for (let i = 0; i < CARS; i++) {
@@ -539,7 +539,10 @@ export function createCityFX(root, city, renderer) {
     model.traverse(o => {
       if (!o.isMesh) return;
       const local = turn.clone().multiply(new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(o.matrixWorld));
-      const inst = new THREE.InstancedMesh(o.geometry, o.material, CARS);
+      // matte the paint down: the stock material was near-mirror metal and lit up with neon reflections
+      const mat = o.material.clone();
+      if (mat.isMeshStandardMaterial) { mat.roughness = Math.max(mat.roughness, 0.5); mat.metalness = Math.min(mat.metalness, 0.4); mat.envMapIntensity = 0.5; }
+      const inst = new THREE.InstancedMesh(o.geometry, mat, CARS);
       inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage); inst.frustumCulled = false; inst.name = "HOVER_CAR_PART";
       root.add(inst); carParts3d.push({ inst, local });
     });

@@ -70,7 +70,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 // Filmic tone mapping: richer, more realistic light and colour (as in films and modern games).
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 applyPicture(renderer);        // VIVID picture mode unless switched to STANDARD in Settings
-renderer.toneMappingExposure = 1.3;
+renderer.toneMappingExposure = 1.15;   // was 1.3: too much glare at night
 document.body.appendChild(renderer.domElement);
 
 const gameUI = document.querySelector("#game-ui");
@@ -105,7 +105,7 @@ const city = buildCity(scene, renderer);
 const docks = buildDocks(city.root, city);
 // Neon bloom halos, lamp beams, flying cars and searchlights (fx.js).
 const cityFX = createCityFX(city.root, city, renderer);
-loadProps3D(city.root, city, "neo-kasumi-117", models => { if (models.hover_car) cityFX.setCarModel(models.hover_car); });
+loadProps3D(city.root, city, "neo-kasumi-118", models => { if (models.hover_car) cityFX.setCarModel(models.hover_car); });
 const comfortSys = createComfort({ renderer, camera });
 const radios = buildRadios(city.root, city);
 let lastTurnRate = 0;
@@ -113,7 +113,7 @@ let travelCheck = 0;
 // A small neon environment map gives metal, glass and wet streets coloured
 // reflections without any extra real-time lights.
 scene.environment = createNeonEnvironment(renderer);
-scene.environmentIntensity = 0.85;
+scene.environmentIntensity = 0.45;   // neon reflections on every shiny surface (was 0.85)
 
 // Keep the city as a separate world. The title screen renders a different
 // environment until the player explicitly chooses PLAY.

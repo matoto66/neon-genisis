@@ -350,7 +350,7 @@ export function buildCity(scene, renderer) {
     ctx.fillStyle = "rgba(10,12,16,0.5)"; ctx.fillRect(r() * w, r() * h, 90, 60);
   }, { repeat: true, aniso: 8, renderer });
   asphaltTex.repeat.set(4, 30);
-  const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0xa8aec0, roughness: 0.24, metalness: 0.35 });   // rain-slick
+  const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0xa8aec0, roughness: 0.5, metalness: 0.15 });   // damp (was mirror-slick)
   const tileTex = canvasTexture(256, 256, (ctx, w, h) => {
     ctx.fillStyle = "#4a4f5a"; ctx.fillRect(0, 0, w, h);
     const r = mulberry32(3);
@@ -387,14 +387,14 @@ export function buildCity(scene, renderer) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   });
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: 0.55 });
   const pools = new Batch(poolMat, "LIGHT_POOLS");
   const pool = (x, z, r, hex, y = 0.1, intensity = 0.55) => {
     const c = new THREE.Color(hex).multiplyScalar(intensity);
     pools.plane(r * 2, r * 2, x, y, z, c.getHex(), 0, -Math.PI / 2);
   };
-  // Mirror-like puddles: very smooth metal reflects the neon environment map.
-  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x3a4660, roughness: 0.08, metalness: 0.9, envMapIntensity: 2.6,
+  // Puddles: dark water with a soft reflection (toned down: the mirror-neon version was glaring).
+  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x262c3a, roughness: 0.3, metalness: 0.6, envMapIntensity: 0.8,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const puddles = new Batch(puddleMat, "PUDDLES");
   const puddle = (x, z, sx, sz) => {
@@ -691,7 +691,7 @@ export function buildCity(scene, renderer) {
       [0xd9d4c8, 0x7a95c9, 0xc96b6b, 0x9fbf8a][(k + Math.abs(Math.round(x))) % 4], Math.PI / 2);
   }
   // puddles
-  for (let i = 0; i < 22; i++) puddle(-6 + rand() * 12, 38 - rand() * 72, 0.8 + rand() * 1.6, 0.5 + rand() * 1.1);
+  for (let i = 0; i < 7; i++) puddle(-6 + rand() * 12, 38 - rand() * 72, 0.8 + rand() * 1.6, 0.5 + rand() * 1.1);
   puddle(-18, 9.5, 1.6, 0.9); puddle(-20, -26, 1.4, 0.8); puddle(18, -10, 1.2, 0.8);
 
   // Lantern Alley (z 7 → 12, west): dead-end with dumpster & graffiti
@@ -885,7 +885,7 @@ export function buildCity(scene, renderer) {
           pool(wx + out * 1.2, z, 2.0, 0xffc68a, 0.08, 0.4);
           if (rand() < 0.5) glow.box(0.06, 2.2, 0.06, wx + out * 0.04, 5.6, z + 1.2, c);   // neon tube
           if (rand() < 0.45) props.box(0.9, 0.7, 0.7, (x0 + x1) / 2 + (side ? 1.4 : -1.4), 0.35, z + 2.5, [0x3a3f48, 0x4a3a2c, 0x2f4a3a][Math.floor(rand() * 3)]);   // crates / bins
-          if (rand() < 0.4) puddle((x0 + x1) / 2 + (rand() - 0.5) * 2, z + 1.5, 1 + rand(), 0.6 + rand() * 0.5);
+          if (rand() < 0.12) puddle((x0 + x1) / 2 + (rand() - 0.5) * 2, z + 1.5, 1 + rand(), 0.6 + rand() * 0.5);
         } else {
           const x = x0 + t, wz = side ? z1 - 0.05 : z0 + 0.05, out = side ? -1 : 1;
           if (!colliders.some(c => x >= c.minX && x <= c.maxX && wz - out * 0.35 >= c.minZ && wz - out * 0.35 <= c.maxZ && c.maxY > 6)) continue;
@@ -1025,7 +1025,7 @@ export function buildCity(scene, renderer) {
   animated.push(t => {
     adTex.offset.y = (t * 0.00004) % 1; adAlertTex.offset.y = (t * 0.00012) % 1;
     adMat.map = billboardAlert ? adAlertTex : adTex;
-    adMat.opacity = billboardAlert ? (Math.sin(t * 0.012) > 0 ? 0.95 : 0.6) : 0.8 + (Math.sin(t * 0.03) > 0.97 ? -0.5 : 0.1);
+    adMat.opacity = billboardAlert ? (Math.sin(t * 0.012) > 0 ? 0.8 : 0.5) : 0.6 + (Math.sin(t * 0.03) > 0.97 ? -0.35 : 0.05);
   });
 
   // Night-market stalls along the Mile sidewalks
@@ -1082,7 +1082,7 @@ export function buildCity(scene, renderer) {
     lampCones.push([x, 6.1, z, side > 0 ? 0xb24cff : 0x38f0e6]);
     pool(x, z, 3.6, side > 0 ? 0xb24cff : 0x38f0e6, 0.1, 0.45);
   }
-  for (let i = 0; i < 26; i++) puddle(-6 + rand() * 12, -58 - rand() * 56, 0.8 + rand() * 1.8, 0.5 + rand() * 1.0);
+  for (let i = 0; i < 8; i++) puddle(-6 + rand() * 12, -58 - rand() * 56, 0.8 + rand() * 1.8, 0.5 + rand() * 1.0);
   sidewalkPaths.push([[-9.1, -57], [-9.1, -114]], [[9.1, -114], [9.1, -57]], [[-8.6, -114], [-8.6, -57]], [[8.6, -57], [8.6, -114]]);
 
   // Second Skin clinic interior (open front at x = 11, facing the avenue)

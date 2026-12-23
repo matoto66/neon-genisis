@@ -79,7 +79,7 @@ export function createPatrol({ root, city, getRedline, player }) {
   function update(t, dt) {
     const redline = getRedline?.() || 0;
     const night = 1 - THREE.MathUtils.clamp((city?.dayNight?.day || 0) / 0.62, 0, 1);
-    coneMat.opacity = 0.35 + 0.65 * night; spotMat.opacity = 0.3 + 0.7 * night;
+    coneMat.opacity = 0.25 + 0.4 * night; spotMat.opacity = 0.2 + 0.45 * night;
     spin += dt * 40;
     drones.forEach((o, i) => {
       // smooth back-and-forth along the patrol line (eases at the ends), with a slow sway
